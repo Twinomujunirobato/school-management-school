@@ -1,0 +1,416 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>School Management System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial;
+}
+
+body{
+background:#f1f5f9;
+padding:20px;
+transition:0.3s;
+}
+
+.dark{
+background:#0f172a;
+color:white;
+}
+
+.container{
+max-width:1200px;
+margin:auto;
+background:white;
+padding:20px;
+border-radius:12px;
+box-shadow:0 0 10px rgba(0,0,0,0.1);
+}
+
+.dark .container{
+background:#1e293b;
+}
+
+.hidden{
+display:none;
+}
+
+h1,h2{
+margin-bottom:15px;
+}
+
+input,button{
+width:100%;
+padding:12px;
+margin-top:10px;
+border-radius:8px;
+border:1px solid #ccc;
+}
+
+button{
+background:#2563eb;
+color:white;
+border:none;
+cursor:pointer;
+font-weight:bold;
+}
+
+button:hover{
+background:#1d4ed8;
+}
+
+.cards{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+gap:15px;
+margin:20px 0;
+}
+
+.card{
+background:#2563eb;
+color:white;
+padding:20px;
+border-radius:10px;
+text-align:center;
+}
+
+table{
+width:100%;
+border-collapse:collapse;
+margin-top:20px;
+}
+
+th,td{
+border:1px solid #ddd;
+padding:10px;
+text-align:center;
+}
+
+th{
+background:#2563eb;
+color:white;
+}
+
+img{
+border-radius:50%;
+object-fit:cover;
+}
+
+.status-paid{
+background:green;
+color:white;
+padding:5px 10px;
+border-radius:20px;
+}
+
+.status-partial{
+background:orange;
+color:white;
+padding:5px 10px;
+border-radius:20px;
+}
+
+.status-unpaid{
+background:red;
+color:white;
+padding:5px 10px;
+border-radius:20px;
+}
+
+.receipt{
+margin-top:20px;
+padding:20px;
+border:1px solid #ccc;
+border-radius:10px;
+}
+
+@media(max-width:768px){
+body{
+padding:10px;
+}
+
+table{
+font-size:12px;
+}
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="container" id="loginPage">
+<h1>School Management System</h1>
+
+<input type="text" id="username" placeholder="Enter Username">
+<input type="password" id="password" placeholder="Enter Password">
+
+<button onclick="login()">Login</button>
+
+<p style="margin-top:15px"><b>Username:</b> admin</p>
+<p><b>Password:</b> 1234</p>
+</div>
+
+<!-- DASHBOARD -->
+<div class="container hidden" id="dashboard">
+<h1>Admin Dashboard</h1>
+
+<button onclick="toggleDarkMode()">Toggle Dark Mode</button>
+
+<div class="cards">
+<div class="card">
+<h2 id="totalStudents">0</h2>
+<p>Total Students</p>
+</div>
+
+<div class="card">
+<h2 id="totalFees">0</h2>
+<p>Total Fees Paid</p>
+</div>
+
+<div class="card">
+<h2 id="totalBalance">0</h2>
+<p>Total Balance</p>
+</div>
+</div>
+
+<h2>Add Student</h2>
+
+<input type="text" id="studentName" placeholder="Student Name">
+<input type="text" id="studentClass" placeholder="Student Class">
+<input type="number" id="feesPaid" placeholder="Fees Paid">
+<input type="number" id="feesBalance" placeholder="Balance">
+<input type="file" id="studentPhoto" accept="image/*">
+
+<button onclick="saveStudent()">Save Student</button>
+
+<h2>Search Student</h2>
+<input type="text" id="search" placeholder="Search Student" onkeyup="searchStudent()">
+
+<button onclick="exportCSV()">Export Excel</button>
+
+<table>
+<thead>
+<tr>
+<th>Photo</th>
+<th>Receipt</th>
+<th>Name</th>
+<th>Class</th>
+<th>Paid</th>
+<th>Balance</th>
+<th>Status</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody id="studentTable"></tbody>
+</table>
+
+<div class="receipt hidden" id="receipt">
+<h2>School Fees Receipt</h2>
+<p id="receiptContent"></p>
+
+<button onclick="window.print()">Print Receipt</button>
+<button onclick="downloadPDF()">Download PDF</button>
+</div>
+</div>
+
+<script>
+let students = JSON.parse(localStorage.getItem('students')) || [];
+let editIndex = -1;
+
+function login(){
+let username = document.getElementById('username').value;
+let password = document.getElementById('password').value;
+
+if(username === 'admin' && password === '1234'){
+document.getElementById('loginPage').classList.add('hidden');
+document.getElementById('dashboard').classList.remove('hidden');
+displayStudents();
+}else{
+alert('Invalid Login Details');
+}
+}
+
+function saveStudent(){
+let name = document.getElementById('studentName').value;
+let studentClass = document.getElementById('studentClass').value;
+let paid = document.getElementById('feesPaid').value;
+let balance = document.getElementById('feesBalance').value;
+let photoInput = document.getElementById('studentPhoto');
+
+if(name === '' || studentClass === '' || paid === '' || balance === ''){
+alert('Please fill all fields');
+return;
+}
+
+let reader = new FileReader();
+
+reader.onload = function(){
+
+let student = {
+receipt:'REC'+Math.floor(Math.random()*100000),
+name:name,
+studentClass:studentClass,
+paid:paid,
+balance:balance,
+photo:reader.result
+};
+
+if(editIndex === -1){
+students.push(student);
+}else{
+students[editIndex] = student;
+editIndex = -1;
+}
+
+localStorage.setItem('students', JSON.stringify(students));
+
+displayStudents();
+showReceipt(student);
+clearForm();
+}
+
+if(photoInput.files[0]){
+reader.readAsDataURL(photoInput.files[0]);
+}else{
+reader.onload();
+}
+}
+
+function displayStudents(){
+let table = document.getElementById('studentTable');
+table.innerHTML = '';
+
+let totalFees = 0;
+let totalBalance = 0;
+
+students.forEach((student,index)=>{
+
+let status = '';
+
+if(Number(student.balance) === 0){
+status = '<span class="status-paid">Paid</span>';
+}else if(Number(student.paid) > 0){
+status = '<span class="status-partial">Partial</span>';
+}else{
+status = '<span class="status-unpaid">Unpaid</span>';
+}
+
+let row = `
+<tr>
+<td><img src="${student.photo || ''}" width="50" height="50"></td>
+<td>${student.receipt}</td>
+<td>${student.name}</td>
+<td>${student.studentClass}</td>
+<td>${student.paid}</td>
+<td>${student.balance}</td>
+<td>${status}</td>
+<td>
+<button onclick="editStudent(${index})">Edit</button>
+<button onclick="deleteStudent(${index})">Delete</button>
+</td>
+</tr>
+`;
+
+ table.innerHTML += row;
+ totalFees += Number(student.paid);
+ totalBalance += Number(student.balance);
+});
+
+document.getElementById('totalStudents').innerText = students.length;
+document.getElementById('totalFees').innerText = totalFees;
+document.getElementById('totalBalance').innerText = totalBalance;
+}
+
+function deleteStudent(index){
+if(confirm('Delete Student?')){
+students.splice(index,1);
+localStorage.setItem('students', JSON.stringify(students));
+displayStudents();
+}
+}
+
+function editStudent(index){
+let student = students[index];
+
+document.getElementById('studentName').value = student.name;
+document.getElementById('studentClass').value = student.studentClass;
+document.getElementById('feesPaid').value = student.paid;
+document.getElementById('feesBalance').value = student.balance;
+
+editIndex = index;
+}
+
+function clearForm(){
+document.getElementById('studentName').value = '';
+document.getElementById('studentClass').value = '';
+document.getElementById('feesPaid').value = '';
+document.getElementById('feesBalance').value = '';
+document.getElementById('studentPhoto').value = '';
+}
+
+function searchStudent(){
+let input = document.getElementById('search').value.toLowerCase();
+let rows = document.querySelectorAll('#studentTable tr');
+
+rows.forEach(row=>{
+row.style.display = row.innerText.toLowerCase().includes(input) ? '' : 'none';
+});
+}
+
+function showReceipt(student){
+document.getElementById('receipt').classList.remove('hidden');
+
+document.getElementById('receiptContent').innerHTML = `
+<b>Receipt Number:</b> ${student.receipt}<br><br>
+<b>Name:</b> ${student.name}<br><br>
+<b>Class:</b> ${student.studentClass}<br><br>
+<b>Fees Paid:</b> ${student.paid}<br><br>
+<b>Balance:</b> ${student.balance}<br><br>
+<b>Date:</b> ${new Date().toLocaleString()}
+`;
+}
+
+async function downloadPDF(){
+const { jsPDF } = window.jspdf;
+const doc = new jsPDF();
+
+let text = document.getElementById('receiptContent').innerText;
+
+doc.text('School Fees Receipt',20,20);
+doc.text(text,20,40);
+
+doc.save('receipt.pdf');
+}
+
+function exportCSV(){
+let csv = 'Receipt,Name,Class,Paid,Balance\n';
+
+students.forEach(student=>{
+csv += `${student.receipt},${student.name},${student.studentClass},${student.paid},${student.balance}\n`;
+});
+
+let blob = new Blob([csv], {type:'text/csv'});
+let url = window.URL.createObjectURL(blob);
+
+let a = document.createElement('a');
+a.href = url;
+a.download = 'students.csv';
+a.click();
+}
+
+function toggleDarkMode(){
+document.body.classList.toggle('dark');
+}
+</script>
+
+</body>
+</html>
+
